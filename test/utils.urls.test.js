@@ -54,3 +54,9 @@ test('normalizeUrl folds index.html into its directory URL', () => {
   assert.equal(normalizeUrl('https://example.com/index.html'), 'https://example.com/');
   assert.equal(normalizeUrl('https://example.com/foo/index.html'), normalizeUrl('https://example.com/foo/'));
 });
+
+test('httpFallbackUrl turns https into http and leaves http alone', async () => {
+  const { httpFallbackUrl } = await import('../src/utils/urls.js');
+  assert.equal(httpFallbackUrl('https://www.pasman.com.ar/x?y=1'), 'http://www.pasman.com.ar/x?y=1');
+  assert.equal(httpFallbackUrl('http://thor-records.com.ar/'), null);
+});

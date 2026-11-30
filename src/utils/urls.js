@@ -43,3 +43,11 @@ export function normalizeUrl(url) {
   }
   return parsed.toString();
 }
+
+/** The http:// twin of an https:// start URL (null when it is not https): the fallback when the https origin is unusable. */
+export function httpFallbackUrl(rootUrl) {
+  const parsed = new URL(rootUrl);
+  if (parsed.protocol !== 'https:') return null;
+  parsed.protocol = 'http:';
+  return parsed.toString();
+}

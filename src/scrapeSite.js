@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { imageSize } from 'image-size';
 import { crawlSite } from './crawler.js';
-import { getDomainFolderName } from './utils/urls.js';
+import { getDomainFolderName, httpFallbackUrl } from './utils/urls.js';
 import { sha1Hex } from './utils/hash.js';
 import { downloadImage } from './images/download.js';
 import { downloadArchivedImage } from './images/archived.js';
@@ -401,7 +401,7 @@ async function writeAllOutputs(outputBase, { manifest, crawlResult, palette, fet
   await writeFetchLog(outputBase, fetchLog);
 }
 
-export async function runScrape(cliOptions) {
+async function runScrapeOnce(cliOptions) {
   const originUrl = new URL(cliOptions.rootUrl).origin;
   const outputBase = path.join(cliOptions.out, getDomainFolderName(cliOptions.rootUrl));
   const fetchLog = [];
@@ -415,7 +415,7 @@ export async function runScrape(cliOptions) {
     console.log(`Crawling ${originUrl} (max ${cliOptions.maxPages} pages, depth ${cliOptions.maxDepth})...`);
     const crawlResult = await crawlAndBuildManifest(cliOptions, manifest, fetchLog, browserSession);
     if (crawlResult.pages.length === 0) {
-      throw new Error(`No pages could be crawled from ${cliOptions.rootUrl} (unreachable, or disallowed by robots.txt).`);
+      throw new NoPagesError(`No pages could be crawled from ${cliOptions.rootUrl} (unreachable, or disallowed by robots.txt).`);
     }
 
     await writeViewSnapshots(outputBase, crawlResult.pages);
@@ -476,5 +476,19 @@ export async function runScrape(cliOptions) {
     return { pages: crawlResult.pages.length, images: savedImages.length, videos: crawlResult.videos.length };
   } finally {
     await browserSession.close();
+  }
+}
+
+class NoPagesError extends Error {}
+
+/** Scrapes over https; when no page can be crawled (bad cert, no TLS, refused on 443) retries the same site over http. */
+export async function runScrape(cliOptions) {
+  try {
+    return await runScrapeOnce(cliOptions);
+  } catch (error) {
+    const httpUrl = error instanceof NoPagesError ? httpFallbackUrl(cliOptions.rootUrl) : null;
+    if (!httpUrl) throw error;
+    console.warn(`https unusable for ${cliOptions.rootUrl}; retrying over ${httpUrl}`);
+    return runScrapeOnce({ ...cliOptions, rootUrl: httpUrl });
   }
 }

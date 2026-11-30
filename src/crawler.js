@@ -143,7 +143,8 @@ async function fetchPageHtml(url, { userAgent, rateLimiter, onFetchLogged, minIm
   }
   if (!response.ok) return null;
 
-  const plainHtml = await readResponseHtml(response);
+  // A server can send a malformed body (thor-records.com.ar's chunked FrontPage error page): one bad page, not a fatal run.
+  const plainHtml = await readResponseHtml(response).catch(() => null);
   if (plainHtml === null) return null;
   const shouldTryPlaywright =
     forcePlaywright || isLikelyClientRendered(plainHtml, url, minImagesThreshold) || isLikelyLazyVideoPage(plainHtml, url);
