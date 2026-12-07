@@ -1,3 +1,5 @@
+import { safeFetch } from './safeFetch.js';
+
 const PERMISSIVE_RULES = { disallow: [], allow: [] };
 
 function parseLine(line) {
@@ -55,7 +57,7 @@ export function parseRobotsText(text, userAgent) {
 export async function fetchRobotsRules(originUrl, userAgent) {
   try {
     const robotsUrl = new URL('/robots.txt', originUrl).toString();
-    const res = await fetch(robotsUrl);
+    const res = await safeFetch(robotsUrl, { kind: 'robots', headers: { 'User-Agent': userAgent } });
     if (!res.ok) return PERMISSIVE_RULES;
     const text = await res.text();
     return parseRobotsText(text, userAgent);

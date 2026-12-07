@@ -1,4 +1,5 @@
 import { downloadImage } from './download.js';
+import { safeFetch } from '../utils/safeFetch.js';
 
 // A dead logo (aguapelodge.com: every /images/ file answers 404, its logo too) is fetched from the Wayback Machine's
 // closest snapshot, raw (the `if_` mode serves the archived bytes without the archive's toolbar): the business's own
@@ -12,7 +13,7 @@ export function rawSnapshotUrl(snapshotUrl) {
 
 export async function downloadArchivedImage(url, { userAgent, timeoutMs = 15000 } = {}) {
   try {
-    const response = await fetch(`${AVAILABILITY_API}${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(timeoutMs) });
+    const response = await safeFetch(`${AVAILABILITY_API}${encodeURIComponent(url)}`, { kind: 'json', limits: { timeoutMs } });
     if (!response.ok) return null;
     const snapshot = (await response.json())?.archived_snapshots?.closest;
     if (!snapshot?.available || snapshot.status !== '200' || !snapshot.url) return null;

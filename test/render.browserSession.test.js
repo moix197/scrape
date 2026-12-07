@@ -6,6 +6,7 @@ function makeFakePage({ content = '<html>ok</html>' } = {}) {
   const calls = { close: 0 };
   return {
     calls,
+    context: () => ({ route: async () => {}, routeWebSocket: async () => {} }),
     goto: async () => {},
     evaluate: async () => 0,
     waitForTimeout: async () => {},
@@ -79,7 +80,7 @@ test('renderWithPlaywright resolves an object { html }, never a bare string', as
   assert.deepEqual(rendered, { html: '<html>ok</html>' });
 });
 
-test('renderWithPlaywright does not force an explicit viewport, relying on Playwright default 1280x720', async () => {
+test('renderWithPlaywright does not force an explicit viewport (Playwright default 1280x720) and blocks service workers', async () => {
   const fakePage = makeFakePage();
   const newPageCalls = [];
   const fakeBrowser = {
@@ -95,7 +96,8 @@ test('renderWithPlaywright does not force an explicit viewport, relying on Playw
   await renderWithPlaywright('https://x', { session });
 
   assert.equal(newPageCalls.length, 1);
-  assert.equal(newPageCalls[0], undefined, 'newPage must be called with no options, letting Playwright use its own default viewport');
+  assert.equal(newPageCalls[0].viewport, undefined, 'newPage must not set a viewport, letting Playwright use its own default');
+  assert.equal(newPageCalls[0].serviceWorkers, 'block', 'service workers would bypass the request guard');
 });
 
 test('a rejected chromium.launch degrades withPage to null and close() still resolves without throwing', async () => {

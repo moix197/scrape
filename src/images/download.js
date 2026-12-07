@@ -1,14 +1,13 @@
+import { safeFetch } from '../utils/safeFetch.js';
+
 function isImageContentType(contentType) {
   return typeof contentType === 'string' && contentType.startsWith('image/');
 }
 
 export async function downloadImage(url, { timeoutMs = 15000, userAgent } = {}) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-
   try {
-    const headers = userAgent ? { 'User-Agent': userAgent } : undefined;
-    const response = await fetch(url, { signal: controller.signal, headers });
+    const headers = userAgent ? { 'User-Agent': userAgent } : {};
+    const response = await safeFetch(url, { kind: 'image', limits: { timeoutMs }, headers });
 
     if (!response.ok) return null;
 
@@ -21,8 +20,6 @@ export async function downloadImage(url, { timeoutMs = 15000, userAgent } = {}) 
     return { buffer, contentType, byteLength: buffer.length };
   } catch {
     return null;
-  } finally {
-    clearTimeout(timeout);
   }
 }
 

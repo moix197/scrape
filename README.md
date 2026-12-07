@@ -238,6 +238,12 @@ Concretely, the crawler:
 - rate-limits every request (pages and same-origin stylesheets alike)
 - backs off and retries on `429`/`503` before giving up on a page
 - logs every fetch attempt (url, status, timestamp, method) to `fetch-log.jsonl`
+- only ever contacts public hosts: every request (crawler, documents, images,
+  and the headless browser's own requests) goes through `src/utils/safeFetch.js`,
+  which rejects private/loopback/link-local/metadata addresses on every redirect
+  hop, pins the connection to the checked IP, and caps time and size. A blocked
+  start URL fails with `[BLOCKED_URL]` (exit 2); a blocked document is recorded
+  with `status: "blocked"`
 - treats screenshot captures (home + nav pages) as requests like any other:
   rate-limited the same way and logged to `fetch-log.jsonl` with
   `method: "screenshot"`

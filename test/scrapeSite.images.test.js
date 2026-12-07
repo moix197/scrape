@@ -6,16 +6,9 @@ import os from 'node:os';
 import { processImages, buildImageSectionLookup, loadPreviousImageCache } from '../src/scrapeSite.js';
 import { createManifestBuilder, buildManifestImageMap, resolveStructureImageUrls } from '../src/images/manifest.js';
 
-function toArrayBuffer(buffer) {
-  return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
-}
-
+// Stands in for images/download.js downloadImage (processImages' downloadImageFn).
 function fakeImageResponse(buffer) {
-  return {
-    ok: true,
-    headers: { get: (name) => (name.toLowerCase() === 'content-type' ? 'image/png' : null) },
-    arrayBuffer: async () => toArrayBuffer(buffer),
-  };
+  return { buffer, contentType: 'image/png', byteLength: buffer.length };
 }
 
 async function makeTmpDir() {
@@ -25,7 +18,7 @@ async function makeTmpDir() {
 test('processImages adds a manifest row aliasing the same file when two URLs are byte-identical', async (t) => {
   const outputBase = await makeTmpDir();
   const sharedBytes = Buffer.from('identical-image-bytes');
-  t.mock.method(global, 'fetch', async () => fakeImageResponse(sharedBytes));
+  const downloadImageFn = async () => fakeImageResponse(sharedBytes);
 
   try {
     const manifest = createManifestBuilder('https://example.com');
@@ -41,6 +34,7 @@ test('processImages adds a manifest row aliasing the same file when two URLs are
       manifest,
       imageSectionLookup: new Map(),
       logoUrl: null,
+      downloadImageFn,
     });
 
     // Only one file is actually downloaded and written; the second URL is a content-alias.
@@ -66,7 +60,7 @@ test('processImages adds a manifest row aliasing the same file when two URLs are
 test('runScrape wiring: structureOutput image urls resolve to local filenames once images finish downloading', async (t) => {
   const outputBase = await makeTmpDir();
   const bytes = Buffer.from('hero-image-bytes');
-  t.mock.method(global, 'fetch', async () => fakeImageResponse(bytes));
+  const downloadImageFn = async () => fakeImageResponse(bytes);
 
   try {
     const manifest = createManifestBuilder('https://example.com');
@@ -91,6 +85,7 @@ test('runScrape wiring: structureOutput image urls resolve to local filenames on
       manifest,
       imageSectionLookup: new Map(),
       logoUrl: null,
+      downloadImageFn,
     });
 
     const manifestByUrl = buildManifestImageMap(manifest.build().images);
@@ -110,7 +105,7 @@ test('runScrape wiring: structureOutput image urls resolve to local filenames on
 test('processImages does not size-filter an image in a header/nav/footer section, even below the size threshold', async (t) => {
   const outputBase = await makeTmpDir();
   const tinyBytes = Buffer.from('tiny-icon-bytes');
-  t.mock.method(global, 'fetch', async () => fakeImageResponse(tinyBytes));
+  const downloadImageFn = async () => fakeImageResponse(tinyBytes);
 
   try {
     const iconUrl = 'https://example.com/social-icon.png';
@@ -125,6 +120,7 @@ test('processImages does not size-filter an image in a header/nav/footer section
         manifest: createManifestBuilder('https://example.com'),
         imageSectionLookup,
         logoUrl: null,
+        downloadImageFn,
       },
     );
 
@@ -137,7 +133,7 @@ test('processImages does not size-filter an image in a header/nav/footer section
 test('processImages still size-filters a small image outside header/nav/footer sections', async (t) => {
   const outputBase = await makeTmpDir();
   const tinyBytes = Buffer.from('tracking-pixel-bytes');
-  t.mock.method(global, 'fetch', async () => fakeImageResponse(tinyBytes));
+  const downloadImageFn = async () => fakeImageResponse(tinyBytes);
 
   try {
     const pixelUrl = 'https://example.com/tracking-pixel.png';
@@ -152,6 +148,7 @@ test('processImages still size-filters a small image outside header/nav/footer s
         manifest: createManifestBuilder('https://example.com'),
         imageSectionLookup,
         logoUrl: null,
+        downloadImageFn,
       },
     );
 
@@ -194,7 +191,7 @@ test('processImages reuses a previously-downloaded image by url without fetching
   const fetchMock = t.mock.fn(async () => {
     throw new Error('fetch should never be called for an image already in previousImagesByUrl');
   });
-  t.mock.method(global, 'fetch', fetchMock);
+  const downloadImageFn = fetchMock;
 
   try {
     const cachedUrl = 'https://example.com/already-downloaded.jpg';
@@ -212,6 +209,7 @@ test('processImages reuses a previously-downloaded image by url without fetching
         manifest: createManifestBuilder('https://example.com'),
         imageSectionLookup: new Map(),
         logoUrl: null,
+        downloadImageFn,
         previousImagesByUrl,
       },
     );
@@ -228,7 +226,7 @@ test('processImages reuses a previously-downloaded image by url without fetching
 test('processImages falls back to a real download when the cached file is missing from disk', async (t) => {
   const outputBase = await makeTmpDir();
   const freshBytes = Buffer.from('freshly-downloaded-bytes');
-  t.mock.method(global, 'fetch', async () => fakeImageResponse(freshBytes));
+  const downloadImageFn = async () => fakeImageResponse(freshBytes);
 
   try {
     const url = 'https://example.com/gone-from-disk.jpg';
@@ -244,6 +242,7 @@ test('processImages falls back to a real download when the cached file is missin
         manifest: createManifestBuilder('https://example.com'),
         imageSectionLookup: new Map(),
         logoUrl: null,
+        downloadImageFn,
         previousImagesByUrl,
       },
     );
@@ -284,7 +283,7 @@ test('buildImageSectionLookup records every distinct page/section usage of a sha
 test('processImages manifest row for a shared image lists all usages and isLogo is true if any occurrence is the logo', async (t) => {
   const outputBase = await makeTmpDir();
   const bytes = Buffer.from('shared-logo-bytes');
-  t.mock.method(global, 'fetch', async () => fakeImageResponse(bytes));
+  const downloadImageFn = async () => fakeImageResponse(bytes);
 
   try {
     const sharedUrl = 'https://example.com/shared-logo.png';
@@ -310,6 +309,7 @@ test('processImages manifest row for a shared image lists all usages and isLogo 
         manifest,
         imageSectionLookup,
         logoUrl: sharedUrl,
+        downloadImageFn,
       },
     );
 

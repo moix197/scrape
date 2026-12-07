@@ -14,6 +14,7 @@ import { scoreSiteColors } from './extract/colors.js';
 import { createBrowserSession } from './render/playwrightFallback.js';
 import { buildRenderTargets, renderNavPages } from './render/renderNavPages.js';
 import { createRateLimiter } from './utils/rateLimiter.js';
+import { assertScrapableUrl } from './utils/urlGuard.js';
 
 const TOP_IMAGES_FOR_PALETTE = 5;
 const USER_AGENT = 'site-scraper/0.1 (+pitch-mockup research)';
@@ -84,7 +85,7 @@ const ICON_EXEMPT_SECTION_TYPES = new Set(['header', 'nav', 'footer']);
 
 async function downloadAndFilterImage(
   image,
-  { userAgent, sizeFilterOptions, contentDedupe, logoUrl, imageSectionLookup, outputBase, previousImagesByUrl },
+  { userAgent, sizeFilterOptions, contentDedupe, logoUrl, imageSectionLookup, outputBase, previousImagesByUrl, downloadImageFn },
 ) {
   const cached = await tryLoadCachedImage(image, { outputBase, previousImagesByUrl });
   if (cached) {
@@ -96,7 +97,7 @@ async function downloadAndFilterImage(
   }
 
   // A dead logo is fetched from its archived snapshot (images/archived.js).
-  const downloaded = (await downloadImage(image.url, { userAgent })) ?? (image.url === logoUrl ? await downloadArchivedImage(image.url, { userAgent }) : null);
+  const downloaded = (await downloadImageFn(image.url, { userAgent })) ?? (image.url === logoUrl ? await downloadArchivedImage(image.url, { userAgent }) : null);
   if (downloaded === null) return null;
 
   const hash = sha1Hex(downloaded.buffer);
@@ -142,7 +143,7 @@ function addImageManifestRow(manifest, image, { localFilename, width, height }, 
 
 export async function processImages(
   images,
-  { outputBase, userAgent, sizeFilterOptions, manifest, imageSectionLookup, logoUrl, previousImagesByUrl = new Map() },
+  { outputBase, userAgent, sizeFilterOptions, manifest, imageSectionLookup, logoUrl, previousImagesByUrl = new Map(), downloadImageFn = downloadImage },
 ) {
   const contentDedupe = createContentDedupe();
   const saved = [];
@@ -158,6 +159,7 @@ export async function processImages(
       imageSectionLookup,
       outputBase,
       previousImagesByUrl,
+      downloadImageFn,
     });
     if (result === null) continue;
 
@@ -481,8 +483,13 @@ async function runScrapeOnce(cliOptions) {
 
 class NoPagesError extends Error {}
 
-/** Scrapes over https; when no page can be crawled (bad cert, no TLS, refused on 443) retries the same site over http. */
+/**
+ * Scrapes over https; when no page can be crawled (bad cert, no TLS, refused on 443) retries the same site over http.
+ * The entry URL must be a public http(s) host (BlockedUrlError, code BLOCKED_URL, otherwise): it can come from the public
+ * demo-request form.
+ */
 export async function runScrape(cliOptions) {
+  await assertScrapableUrl(cliOptions.rootUrl);
   try {
     return await runScrapeOnce(cliOptions);
   } catch (error) {

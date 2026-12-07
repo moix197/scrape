@@ -1,3 +1,5 @@
+import { guardPageRequests } from './requestGuard.js';
+
 async function loadPlaywright() {
   try {
     return await import('playwright');
@@ -23,8 +25,9 @@ async function launchBrowser(playwright) {
   return await playwright.chromium.launch({ headless: true });
 }
 
+// Service workers are blocked: their requests would bypass the request guard.
 async function openPage(browser, viewport) {
-  return viewport ? await browser.newPage({ viewport }) : await browser.newPage();
+  return await browser.newPage({ ...(viewport && { viewport }), serviceWorkers: 'block' });
 }
 
 async function runOnPage(page, url, timeoutMs, fn) {
@@ -33,6 +36,7 @@ async function runOnPage(page, url, timeoutMs, fn) {
     // polling — confirmed against a real Wix site, where it reliably hit the full timeout) —
     // domcontentloaded plus the explicit scroll/settle wait below is both safer and, for
     // lazy-hydrated widgets, more effective than networkidle ever was.
+    await guardPageRequests(page);
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
     await autoScrollPage(page);
     return await fn(page);

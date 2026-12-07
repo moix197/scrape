@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { sha1Hex } from '../utils/hash.js';
+import { safeFetch } from '../utils/safeFetch.js';
 
 export const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
 
@@ -10,21 +11,17 @@ function localDocumentName(url) {
   return `${sha1Hex(url).slice(0, 8)}-${base}`;
 }
 
+// A document can live on any host (a certifier's PDF), so every hop goes through the SSRF guard: a blocked one is
+// recorded as status 'blocked' and never saved into docs/ (which the demo publishes).
 async function fetchDocumentBuffer(url, { userAgent, timeoutMs = 30000 }) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': userAgent } });
+    const response = await safeFetch(url, { kind: 'document', limits: { timeoutMs, maxBytes: MAX_DOCUMENT_BYTES }, headers: { 'User-Agent': userAgent } });
     if (!response.ok) return { status: `http-${response.status}` };
-    const declared = Number(response.headers.get('content-length'));
-    if (declared > MAX_DOCUMENT_BYTES) return { status: 'too-large', size: declared };
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (buffer.length > MAX_DOCUMENT_BYTES) return { status: 'too-large', size: buffer.length };
-    return { status: 'ok', buffer };
-  } catch {
+    return { status: 'ok', buffer: Buffer.from(await response.arrayBuffer()) };
+  } catch (error) {
+    if (error.code === 'BODY_TOO_LARGE') return { status: 'too-large' };
+    if (error.code === 'BLOCKED_URL') return { status: 'blocked' };
     return { status: 'error' };
-  } finally {
-    clearTimeout(timeout);
   }
 }
 

@@ -1,3 +1,5 @@
+import { isPermanentFetchError } from './safeFetch.js';
+
 const RETRYABLE_STATUSES = new Set([429, 503]);
 
 function delayFor(attempt, baseDelayMs) {
@@ -15,6 +17,7 @@ export async function withBackoff(fn, { maxRetries = 5, baseDelayMs = 1000 } = {
       if (attempt === maxRetries - 1) return result;
       await delayFor(attempt, baseDelayMs);
     } catch (error) {
+      if (isPermanentFetchError(error)) throw error;
       lastError = error;
       if (attempt < maxRetries - 1) await delayFor(attempt, baseDelayMs);
     }

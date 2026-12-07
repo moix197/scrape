@@ -3,6 +3,7 @@ import { resolveUrl, isSameOrigin, normalizeUrl, onOriginHost } from './utils/ur
 import { fetchRobotsRules, isAllowed } from './utils/robots.js';
 import { createRateLimiter } from './utils/rateLimiter.js';
 import { withBackoff } from './utils/backoff.js';
+import { safeFetch } from './utils/safeFetch.js';
 import { readResponseHtml } from './utils/decodeHtml.js';
 import { extractImages } from './extract/images.js';
 import { extractFontLinks } from './extract/fonts.js';
@@ -126,9 +127,9 @@ export function extractLinksFromPage(html, pageUrl, originUrl) {
   return { links: [...links], documents: [...documents.values()], linkedImages: [...linkedImages.values()] };
 }
 
-async function fetchUrlWithLog({ url, userAgent, rateLimiter, onFetchLogged, method = 'fetch' }) {
+async function fetchUrlWithLog({ url, userAgent, rateLimiter, onFetchLogged, method = 'fetch', kind = 'page' }) {
   await rateLimiter.throttle();
-  const response = await withBackoff(() => fetch(url, { headers: { 'User-Agent': userAgent } }));
+  const response = await withBackoff(() => safeFetch(url, { kind, headers: { 'User-Agent': userAgent } }));
   onFetchLogged?.({ url, status: response.status, timestamp: new Date().toISOString(), method });
   return response;
 }
@@ -137,8 +138,8 @@ async function fetchPageHtml(url, { userAgent, rateLimiter, onFetchLogged, minIm
   let response;
   try {
     response = await fetchUrlWithLog({ url, userAgent, rateLimiter, onFetchLogged });
-  } catch {
-    onFetchLogged?.({ url, status: 0, timestamp: new Date().toISOString(), method: 'fetch' });
+  } catch (error) {
+    onFetchLogged?.({ url, status: 0, timestamp: new Date().toISOString(), method: 'fetch', ...(error.code && { error: error.code }) });
     return null;
   }
   if (!response.ok) return null;
@@ -167,7 +168,7 @@ async function fetchStylesheetText(url, { userAgent, rateLimiter, onFetchLogged,
   if (!isSameOrigin(url, originUrl)) return '';
   if (!isAllowed(robotsRules, url)) return '';
   try {
-    const response = await fetchUrlWithLog({ url, userAgent, rateLimiter, onFetchLogged });
+    const response = await fetchUrlWithLog({ url, userAgent, rateLimiter, onFetchLogged, kind: 'stylesheet' });
     if (!response.ok) return '';
     return await response.text();
   } catch {

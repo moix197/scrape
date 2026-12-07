@@ -24,5 +24,6 @@ anywhere real.
 | Concern | Where it's handled | Notes |
 | ------- | ------------------ | ----- |
 | fetch-log guardrail | `src/crawler.js` `fetchUrlWithLog` + `src/render/renderNavPages.js` | every network hit incl. screenshots logs `{url, status, timestamp, method}` |
+| SSRF guard | `src/utils/urlGuard.js`, `src/utils/safeFetch.js`, `src/render/requestGuard.js` | the only outbound HTTP path (crawler, robots, images, docs, browser); entry URL checked in `runScrape`. [ssrf-safe-fetch](decisions/ssrf-safe-fetch.md) |
 
 > Update via the `sync-knowledge` skill — don't hand-edit drift in.
