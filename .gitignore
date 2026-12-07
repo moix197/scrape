@@ -3,3 +3,4 @@ output/
 *.log
 input/*.csv
 .claude/scheduled_tasks.lock
+.env*
