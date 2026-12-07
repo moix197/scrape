@@ -21,8 +21,31 @@ function returnedHeaders(headers) {
   return result;
 }
 
+function originAndPath(url) {
+  try {
+    const { origin, pathname } = new URL(url);
+    return origin + pathname;
+  } catch {
+    return 'invalid-url';
+  }
+}
+
+/** Warns once per host+reason; the query string is dropped so tokens never reach the log. */
+function createAbortLogger(warn) {
+  const seen = new Set();
+  return (request, error) => {
+    const reason = error?.code ?? 'ERROR';
+    const target = originAndPath(request.url());
+    const key = `${target.split('/')[2]}|${reason}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    warn(`WARNING: browser request blocked [${reason}] ${request.resourceType()} ${target}: ${error?.message ?? error}`);
+  };
+}
+
 /** A Playwright route handler: GETs go through safeFetch and are fulfilled from its response; anything else is aborted. */
-export function createGuardedRouteHandler({ fetch = safeFetch } = {}) {
+export function createGuardedRouteHandler({ fetch = safeFetch, warn = console.warn } = {}) {
+  const logAbort = createAbortLogger(warn);
   return async (route) => {
     const request = route.request();
     try {
@@ -33,7 +56,8 @@ export function createGuardedRouteHandler({ fetch = safeFetch } = {}) {
         redirect: 'manual',
       });
       await route.fulfill({ status: response.status, headers: returnedHeaders(response.headers), body: Buffer.from(await response.arrayBuffer()) });
-    } catch {
+    } catch (error) {
+      logAbort(request, error);
       await route.abort('blockedbyclient').catch(() => {});
     }
   };

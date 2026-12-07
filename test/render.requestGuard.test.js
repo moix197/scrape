@@ -30,6 +30,16 @@ test('a browser request to a private address is aborted without fetching (real g
   }
 });
 
+test('an abort logs reason, origin+path (no query) and resource type once per host+reason', async () => {
+  const lines = [];
+  const handler = createGuardedRouteHandler({ fetch: safeFetch, warn: (line) => lines.push(line) });
+  await handler(fakeRoute('http://127.0.0.1:8080/a?token=secret', { resourceType: 'script' }));
+  await handler(fakeRoute('http://127.0.0.1:8080/b?token=secret'));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^WARNING: browser request blocked \[BLOCKED_URL\] script http:\/\/127\.0\.0\.1:8080\/a: /);
+  assert.ok(!lines[0].includes('secret'));
+});
+
 test('non-GET requests are aborted', async () => {
   const route = fakeRoute('https://site.com/api', { method: 'POST' });
   await createGuardedRouteHandler({ fetch: async () => assert.fail('must not fetch') })(route);

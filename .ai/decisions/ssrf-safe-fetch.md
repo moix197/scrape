@@ -10,7 +10,7 @@ v6; integer/octal/hex IPv4 forms are normalised by the URL parser first). The so
 addresses (`lookup` option), redirects are followed manually (5 hops) and re-checked, one deadline per request,
 decoded body capped per kind (`FETCH_LIMITS`). Playwright pages route every request of their context through
 `render/requestGuard.js`, which answers it from `safeFetch(..., { redirect: 'manual' })`; non-GET and WebSockets are
-refused, service workers blocked.
+refused, service workers blocked. Each abort warns on stderr once per host+reason (`WARNING: browser request blocked [CODE] type origin/path: msg`, no query string).
 
 **Why:** URLs come from lead discovery and from the public demo-request form; a submitted site can later redirect a
 page/asset/document (or swap DNS) to 127.0.0.1, the LAN or 169.254.169.254, and the scraper runs on the owner's PC
