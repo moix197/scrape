@@ -559,7 +559,7 @@ function classifyContactHref(href) {
 function normalizeTelValue(href) {
   const raw = href.slice('tel:'.length);
   const digits = raw.replace(/\D/g, '');
-  return raw.trim().startsWith('+') ? `+${digits}` : digits;
+  return /^\s*\(?\+/.test(raw) ? `+${digits}` : digits;
 }
 
 function normalizeMailtoValue(href) {
@@ -587,10 +587,10 @@ function extractSectionContacts($, scopeEl, excludeInside) {
   return [...contacts.values()];
 }
 
-const TEXT_PHONE = /\b(?:tel|tel[eé]fono|cel|celular|whatsapp|fono|phone)\b\.?\s*:?\s*(\+?\d[\d\s().-]{5,}\d)/gi;
+const TEXT_PHONE = /\b(?:tel|tel[eé]fono|cel|celular|whatsapp|fono|phone)\b\.?\s*:?\s*(\(?\+?\d[\d\s().-]{5,}\d)/gi;
 const TEXT_EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
-// Old sites print "Tel 54 261 5595620" / an address as plain text with no tel:/mailto: link.
+// Old sites print "Tel 54 261 5595620" / "Tel: (+5411) 4000 0001" / an address as plain text with no tel:/mailto: link.
 function extractTextContacts(text) {
   const phones = [...text.matchAll(TEXT_PHONE)].map((m) => ({ type: 'tel', value: normalizeTelValue(`tel:${m[1]}`), label: m[0].trim() }));
   const emails = [...text.matchAll(TEXT_EMAIL)].map((m) => ({ type: 'mailto', value: m[0].toLowerCase(), label: m[0] }));

@@ -444,6 +444,12 @@ test('extractPageStructure makes each tab panel its own section labelled from th
   assert.deepEqual(gallery.images.map((i) => i.url), ['http://example.com/i/a.jpg', 'http://example.com/i/b.jpg']);
 });
 
+test('extractPageStructure reads a plain-text phone that starts with a bracket, so a dealer printed after it is not the first one', () => {
+  const page = `<body><section><h2>Contacto</h2><p>Fabrica Tel: (+5411) 4000 0001</p><p>Ventas Tel. (011) 4000-0002</p><p>USA Tel: +1(215)555-0100</p></section></body>`;
+  const contacts = extractPageStructure(page, pageUrl).sections.flatMap((s) => s.contacts);
+  assert.deepEqual(contacts.map((c) => c.value), ['+541140000001', '01140000002', '+12155550100']);
+});
+
 test('extractPageStructure ignores keyword ids on headings and form fields so the section keeps its body text', () => {
   const page = `<body><main>
     <section aria-labelledby="about-heading"><h2 id="about-heading">Quienes somos</h2>
